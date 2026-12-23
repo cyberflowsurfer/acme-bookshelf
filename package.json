@@ -12,6 +12,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@xyflow/react": "^12.10.0",
     "axios": "^1.13.2",
     "clsx": "^2.1.1",
@@ -23,6 +24,7 @@
     "react-router-dom": "^7.11.0",
     "rss-parser": "^3.13.0",
     "tailwind-merge": "^3.4.0",
+    "zod": "^4.6.7",
     "zustand": "^5.0.9"
   },
   "devDependencies": {

@@ -236,11 +236,17 @@ const Library = () => {
                                 return (
                                     <tr key={book.id} className="hover:bg-gray-50">
                                         <td className="px-6 py-4 whitespace-nowrap align-top">
-                                            <img
-                                                className="h-16 w-12 object-cover rounded shadow-sm"
-                                                src={info.imageLinks?.smallThumbnail || 'https://via.placeholder.com/128x192'}
-                                                alt=""
-                                            />
+                                            {info.imageLinks?.smallThumbnail ? (
+                                                <img
+                                                    className="h-16 w-12 object-cover rounded shadow-sm"
+                                                    src={info.imageLinks.smallThumbnail}
+                                                    alt=""
+                                                />
+                                            ) : (
+                                                <div className="h-16 w-12 rounded shadow-sm bg-indigo-50 text-indigo-200 flex items-center justify-center">
+                                                    <BookOpen className="h-6 w-6" />
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-6 py-4 align-top">
                                             <Link to={`/book/${book.id}`} className="text-sm font-medium text-indigo-600 hover:text-indigo-900 block max-w-xs truncate">

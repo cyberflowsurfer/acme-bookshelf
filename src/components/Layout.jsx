@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Library, Search, BookOpen, BookHeart, Settings, Users } from 'lucide-react';
+import { Camera, Library, Search, BookOpen, BookHeart, Settings, Users } from 'lucide-react';
 import useBookStore from '../store/useBookStore';
 import { setSaveProblemHandler } from '../services/serverStorage';
 import { useNotification } from '../context/NotificationContext';
@@ -22,6 +22,7 @@ const Layout = () => {
     const navItems = [
         { to: '/', label: 'Home', icon: BookOpen },
         { to: '/find', label: 'Find Books', icon: Search },
+        { to: '/scan', label: 'Scan', icon: Camera },
         { to: '/library', label: 'Library', icon: Library },
         { to: '/wishlist', label: 'Wishlist', icon: BookHeart },
         { to: '/following', label: 'Following', icon: Users },

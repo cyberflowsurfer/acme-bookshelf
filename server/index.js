@@ -4,9 +4,17 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import Parser from 'rss-parser';
+import scanRoutes from './scan/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Settings and API keys; see .env.example
+try {
+    process.loadEnvFile(path.join(__dirname, '..', '.env'));
+} catch (err) {
+    if (err.code !== 'ENOENT') console.error('Could not read .env:', err.message);
+}
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -60,6 +68,8 @@ app.post('/api/data', (req, res) => {
         res.status(500).json({ error: 'Failed to save database' });
     }
 });
+
+app.use('/api/scan', scanRoutes);
 
 app.get('/api/rss', async (req, res) => {
     const { url } = req.query;
