@@ -26,7 +26,7 @@ const AuthorFeedWidget = ({ authors = [], authorProfiles = {} }) => {
                     const rssUrl = authorProfiles[author].rss;
                     try {
                         // Use our backend proxy
-                        const response = await axios.get(`http://localhost:3001/api/rss?url=${encodeURIComponent(rssUrl)}`);
+                        const response = await axios.get(`/api/rss?url=${encodeURIComponent(rssUrl)}`);
                         if (response.data && response.data.items) {
                             return response.data.items.slice(0, 3).map(item => ({
                                 ...item,

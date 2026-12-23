@@ -1,3 +1,9 @@
+# Acme Bookshelf
+
+- Development: `npm install`, then `npm run dev`
+- Production: `npm run build`, then `npm start` (port 3001, or set `PORT`; `DB_FILE` sets where data is kept)
+- Always-on home server in a UTM VM: see [deploy/README.md](deploy/README.md)
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
