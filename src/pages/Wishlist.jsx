@@ -37,6 +37,7 @@ const Wishlist = () => {
         // bookData comes from modal with { readDate, tags, notes, ... }
         // We need to merge this with the original book and call store's moveToLibrary
         moveToLibrary(bookData.id, {
+            status: bookData.status,
             readDate: bookData.readDate,
             tags: bookData.tags,
             notes: bookData.notes

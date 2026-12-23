@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
+import { STATUSES, STATUS_LABELS } from '../lib/books';
+import { today } from '../lib/dates';
 
 const AddToLibraryModal = ({ isOpen, onClose, book, onConfirm, initialTags = [] }) => {
-    if (!isOpen || !book) return null;
-
-    const [readDate, setReadDate] = useState(new Date().toISOString().split('T')[0]);
+    const [status, setStatus] = useState('read');
+    const [readDate, setReadDate] = useState(today);
     const [tags, setTags] = useState('');
     const [notes, setNotes] = useState('');
 
@@ -13,9 +14,12 @@ const AddToLibraryModal = ({ isOpen, onClose, book, onConfirm, initialTags = [] 
             const tagsToUse = initialTags && initialTags.length > 0 ? initialTags : (book.volumeInfo.categories || []);
             setTags(tagsToUse.join(', '));
             setNotes('');
-            setReadDate(new Date().toISOString().split('T')[0]);
+            setStatus('read');
+            setReadDate(today());
         }
     }, [isOpen, book?.id]); // Only reset when opening or changing books
+
+    if (!isOpen || !book) return null;
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -23,7 +27,8 @@ const AddToLibraryModal = ({ isOpen, onClose, book, onConfirm, initialTags = [] 
         onConfirm({
             id: book.id,
             volumeInfo: book.volumeInfo,
-            readDate,
+            status,
+            readDate: status === 'read' ? readDate : '',
             tags: tagList,
             notes
         });
@@ -56,6 +61,17 @@ const AddToLibraryModal = ({ isOpen, onClose, book, onConfirm, initialTags = [] 
                             <div className="mt-2">
                                 <form onSubmit={handleSubmit} className="space-y-4">
                                     <div>
+                                        <label htmlFor="status" className="block text-sm font-medium text-gray-700">Status</label>
+                                        <select
+                                            id="status"
+                                            className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                                            value={status}
+                                            onChange={(e) => setStatus(e.target.value)}
+                                        >
+                                            {STATUSES.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                                        </select>
+                                    </div>
+                                    {status === 'read' && <div>
                                         <label htmlFor="readDate" className="block text-sm font-medium text-gray-700">Date Read</label>
                                         <input
                                             type="date"
@@ -65,7 +81,7 @@ const AddToLibraryModal = ({ isOpen, onClose, book, onConfirm, initialTags = [] 
                                             value={readDate}
                                             onChange={(e) => setReadDate(e.target.value)}
                                         />
-                                    </div>
+                                    </div>}
                                     <div>
                                         <label htmlFor="tags" className="block text-sm font-medium text-gray-700">Tags (comma separated)</label>
                                         <input

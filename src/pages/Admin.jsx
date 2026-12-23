@@ -1,11 +1,17 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
-import { exportData, importData } from '../services/storage';
+import { exportData, readImportFile } from '../services/storage';
+import { mergeImport } from '../lib/importer';
+import ImportSummary from '../components/ImportSummary';
+import useBookStore from '../store/useBookStore';
 import { useNotification } from '../context/NotificationContext';
 
 const Admin = () => {
     const fileInputRef = useRef(null);
     const { showNotification } = useNotification();
+    const store = useBookStore();
+    const [incoming, setIncoming] = useState(null);
+    const preview = useMemo(() => incoming && mergeImport(store, incoming).report, [store, incoming]);
 
     const handleExport = () => {
         try {
@@ -16,24 +22,22 @@ const Admin = () => {
         }
     };
 
-    const handleImport = async (e) => {
+    const handleFile = async (e) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
-
-        if (!window.confirm("Importing data will overwrite your current library and wishlist. Continue?")) {
-            e.target.value = ''; // Reset input
-            return;
-        }
-
         try {
-            await importData(file);
-            showNotification('Data imported successfully! Reloading...', 'success');
-            setTimeout(() => window.location.reload(), 1500); // Delay reload to show message
-        } catch (e) {
-            showNotification('Failed to import data: ' + e.message, 'error');
-        } finally {
-            e.target.value = '';
+            setIncoming(await readImportFile(file));
+        } catch (err) {
+            setIncoming(null);
+            showNotification(err.message, 'error', 6000);
         }
+    };
+
+    const handleConfirm = () => {
+        const report = store.importData(incoming);
+        setIncoming(null);
+        showNotification(`Import finished: ${report.added.length + report.moved.length} books added to your library.`, 'success');
     };
 
     return (
@@ -46,7 +50,10 @@ const Admin = () => {
 
                 <div className="border-t border-gray-200 pt-6">
                     <h2 className="text-lg font-medium text-gray-900 mb-4">Data Management</h2>
-                    <div className="flex gap-4">
+                    <p className="text-sm text-gray-600 mb-4">
+                        Importing adds to what you have. It never removes a book or changes details you have already set.
+                    </p>
+                    <div className="flex flex-wrap gap-4">
                         <button
                             onClick={handleExport}
                             className="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
@@ -64,11 +71,31 @@ const Admin = () => {
                         <input
                             type="file"
                             ref={fileInputRef}
-                            onChange={handleImport}
+                            onChange={handleFile}
                             className="hidden"
                             accept=".json"
                         />
                     </div>
+                    {preview && (
+                        <div className="mt-6 border border-indigo-200 bg-indigo-50 rounded-md p-4 space-y-4">
+                            <h3 className="font-medium text-gray-900">Check before importing</h3>
+                            <ImportSummary report={preview} />
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={handleConfirm}
+                                    className="px-4 py-2 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700"
+                                >
+                                    Import
+                                </button>
+                                <button
+                                    onClick={() => setIncoming(null)}
+                                    className="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

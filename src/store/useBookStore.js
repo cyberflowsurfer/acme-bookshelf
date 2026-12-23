@@ -1,9 +1,13 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { normalizeBook } from '../lib/books';
+import { today } from '../lib/dates';
+import { mergeImport } from '../lib/importer';
+import { serverStorage } from '../services/serverStorage';
 
 const useBookStore = create(
     persist(
-        (set, get) => ({
+        (set) => ({
             library: [],
             wishlist: [],
             tags: ['Fiction', 'Non-fiction', 'Sci-Fi', 'Technology', 'Biography'],
@@ -14,7 +18,7 @@ const useBookStore = create(
             addToLibrary: (book) =>
                 set((state) => {
                     if (state.library.find((b) => b.id === book.id)) return state;
-                    return { library: [book, ...state.library] };
+                    return { library: [normalizeBook({ addedAt: new Date().toISOString(), ...book }), ...state.library] };
                 }),
 
             removeFromLibrary: (id) =>
@@ -26,6 +30,14 @@ const useBookStore = create(
                 set((state) => ({
                     library: state.library.map((b) =>
                         b.id === id ? { ...b, ...updates } : b
+                    ),
+                })),
+
+            // Marking a book as read dates it today unless it already has a date.
+            setStatus: (id, status) =>
+                set((state) => ({
+                    library: state.library.map((b) =>
+                        b.id === id ? { ...b, status, readDate: b.readDate || (status === 'read' ? today() : '') } : b
                     ),
                 })),
 
@@ -46,7 +58,7 @@ const useBookStore = create(
                     const bookToMove = state.wishlist.find((b) => b.id === id);
                     if (!bookToMove) return state;
 
-                    const newBook = { ...bookToMove, ...libraryData };
+                    const newBook = normalizeBook({ addedAt: new Date().toISOString(), ...bookToMove, ...libraryData });
                     return {
                         library: [newBook, ...state.library],
                         wishlist: state.wishlist.filter((b) => b.id !== id),
@@ -94,49 +106,27 @@ const useBookStore = create(
                     }
                 })),
 
+            // Adds to what is here; see mergeImport. Returns a report of what changed.
             importData: (data) => {
-                // Basic validation could go here
-                set({
-                    library: data.library || [],
-                    wishlist: data.wishlist || [],
-                    tags: data.tags || ['Fiction', 'Non-fiction', 'Sci-Fi', 'Technology', 'Biography'],
-                    following: data.following || [],
-                    topics: data.topics || [],
-                    authorProfiles: data.authorProfiles || {}
+                let report;
+                set((state) => {
+                    const result = mergeImport(state, data);
+                    report = result.report;
+                    return result.state;
                 });
+                return report;
             },
 
             reset: () => set({ library: [], wishlist: [], tags: ['Fiction', 'Non-fiction', 'Sci-Fi', 'Technology', 'Biography'], following: [], topics: [], authorProfiles: {} })
         }),
         {
             name: 'bookshelf-storage',
-            storage: createJSONStorage(() => ({
-                getItem: async (name) => {
-                    try {
-                        const response = await fetch('/api/data');
-                        if (!response.ok) return null;
-                        const data = await response.json();
-                        // Wrap state for Zustand persist
-                        return JSON.stringify({ state: data, version: 0 });
-                    } catch (e) {
-                        console.error('Failed to fetch from server:', e);
-                        return null;
-                    }
-                },
-                setItem: async (name, value) => {
-                    try {
-                        const parsed = JSON.parse(value);
-                        await fetch('/api/data', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(parsed.state)
-                        });
-                    } catch (e) {
-                        console.error('Failed to save to server:', e);
-                    }
-                },
-                removeItem: () => { }
-            })),
+            storage: serverStorage,
+            merge: (saved, current) => ({
+                ...current,
+                ...saved,
+                library: (saved?.library || current.library).map(normalizeBook),
+            }),
         }
     )
 );

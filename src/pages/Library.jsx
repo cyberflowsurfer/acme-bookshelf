@@ -4,11 +4,14 @@ import { Search, Tag, Calendar, BookOpen, Trash2, Edit } from 'lucide-react';
 import useBookStore from '../store/useBookStore';
 import TagControl from '../components/TagControl';
 import HoverDescription from '../components/HoverDescription';
+import StatusSelect from '../components/StatusSelect';
+import { STATUSES, STATUS_LABELS } from '../lib/books';
 
 const Library = () => {
-    const { library, removeFromLibrary, updateBook } = useBookStore();
+    const { library, removeFromLibrary, updateBook, setStatus } = useBookStore();
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedTag, setSelectedTag] = useState(null);
+    const [selectedStatus, setSelectedStatus] = useState(null);
     const [sortConfig, setSortConfig] = useState({ key: 'readDate', direction: 'desc' });
     const [expandedRows, setExpandedRows] = useState(new Set());
 
@@ -25,6 +28,10 @@ const Library = () => {
 
         if (selectedTag) {
             books = books.filter(book => book.tags && book.tags.includes(selectedTag));
+        }
+
+        if (selectedStatus) {
+            books = books.filter(book => book.status === selectedStatus);
         }
 
         if (searchQuery) {
@@ -56,8 +63,12 @@ const Library = () => {
                     bValue = b.volumeInfo.publishedDate || '';
                     break;
                 case 'readDate':
-                    aValue = a.readDate || '';
-                    bValue = b.readDate || '';
+                    aValue = a.status === 'read' ? a.readDate || '' : '';
+                    bValue = b.status === 'read' ? b.readDate || '' : '';
+                    break;
+                case 'status':
+                    aValue = STATUSES.indexOf(a.status);
+                    bValue = STATUSES.indexOf(b.status);
                     break;
                 default:
                     return 0;
@@ -69,7 +80,7 @@ const Library = () => {
         });
 
         return books;
-    }, [library, searchQuery, selectedTag, sortConfig]);
+    }, [library, searchQuery, selectedTag, selectedStatus, sortConfig]);
 
     const handleSort = (key) => {
         setSortConfig(current => ({
@@ -131,6 +142,20 @@ const Library = () => {
                     </div>
                 </div>
 
+                {/* Status filter */}
+                <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by reading status">
+                    {[null, ...STATUSES].map(status => (
+                        <button
+                            key={status || 'all'}
+                            onClick={() => setSelectedStatus(status)}
+                            aria-pressed={selectedStatus === status}
+                            className={`px-3 py-1 rounded-md text-sm font-medium border ${selectedStatus === status ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
+                        >
+                            {status ? STATUS_LABELS[status] : 'All books'} ({status ? library.filter(b => b.status === status).length : library.length})
+                        </button>
+                    ))}
+                </div>
+
                 {/* Tag Cloud */}
                 <div className="mt-4 flex flex-wrap gap-2">
                     <button
@@ -182,6 +207,13 @@ const Library = () => {
                                 </th>
                                 <th
                                     scope="col"
+                                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
+                                    onClick={() => handleSort('status')}
+                                >
+                                    Status
+                                </th>
+                                <th
+                                    scope="col"
                                     className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 w-32"
                                     onClick={() => handleSort('readDate')}
                                 >
@@ -221,8 +253,15 @@ const Library = () => {
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 align-top">
                                             {info.publishedDate}
                                         </td>
+                                        <td className="px-6 py-4 whitespace-nowrap align-top">
+                                            <StatusSelect
+                                                value={book.status}
+                                                label={`Reading status of ${info.title}`}
+                                                onChange={(status) => setStatus(book.id, status)}
+                                            />
+                                        </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 align-top">
-                                            {book.readDate || '-'}
+                                            {(book.status === 'read' && book.readDate) || '-'}
                                         </td>
                                         <td
                                             className="px-6 py-4 text-sm text-gray-500 relative align-top cursor-help"
@@ -261,7 +300,7 @@ const Library = () => {
                             })}
                             {filteredBooks.length === 0 && (
                                 <tr>
-                                    <td colSpan="8" className="px-6 py-4 text-center text-sm text-gray-500">
+                                    <td colSpan="9" className="px-6 py-4 text-center text-sm text-gray-500">
                                         No books found.
                                     </td>
                                 </tr>

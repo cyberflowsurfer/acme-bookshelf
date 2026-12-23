@@ -8,14 +8,14 @@
     "server": "node server/index.js",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test"
   },
   "dependencies": {
     "@xyflow/react": "^12.10.0",
     "axios": "^1.13.2",
     "clsx": "^2.1.1",
     "concurrently": "^9.2.1",
-    "cors": "^2.8.5",
     "express": "^5.2.1",
     "lucide-react": "^0.562.0",
     "react": "^19.2.0",
