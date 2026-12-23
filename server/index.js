@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import process from 'process';
@@ -26,10 +27,13 @@ if (!fs.existsSync(DB_FILE)) {
     fs.writeFileSync(DB_FILE, JSON.stringify(initialData, null, 2));
 }
 
+// Identifies the exact contents of the database, so saves based on old data can be refused
+const versionOf = (text) => `"${crypto.createHash('sha256').update(text).digest('hex')}"`;
+
 app.get('/api/data', (req, res) => {
     try {
         const data = fs.readFileSync(DB_FILE, 'utf8');
-        res.json(JSON.parse(data));
+        res.set('ETag', versionOf(data)).json(JSON.parse(data));
     } catch (err) {
         console.error('Error reading database:', err);
         res.status(500).json({ error: 'Failed to read database' });
@@ -38,13 +42,23 @@ app.get('/api/data', (req, res) => {
 
 app.post('/api/data', (req, res) => {
     try {
-        const data = req.body;
-        // Basic validation could happen here
+        const baseVersion = req.get('If-Match');
+        if (!baseVersion) {
+            return res.status(428).json({ error: 'Missing If-Match header. Reload the page.' });
+        }
+        // Everything below is synchronous, so no other save can happen in between
+        const current = fs.readFileSync(DB_FILE, 'utf8');
+        if (baseVersion !== versionOf(current)) {
+            // Someone else saved first: send their data back so the client can merge
+            return res.status(409).set('ETag', versionOf(current)).json(JSON.parse(current));
+        }
+
+        const text = JSON.stringify(req.body, null, 2);
         // Write then rename, so a power cut mid-save can't leave a truncated database
         const tmpFile = `${DB_FILE}.tmp`;
-        fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2));
+        fs.writeFileSync(tmpFile, text);
         fs.renameSync(tmpFile, DB_FILE);
-        res.json({ success: true });
+        res.set('ETag', versionOf(text)).json({ success: true });
     } catch (err) {
         console.error('Error writing database:', err);
         res.status(500).json({ error: 'Failed to save database' });
