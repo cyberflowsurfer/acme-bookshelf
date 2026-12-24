@@ -92,7 +92,7 @@ Back up the library. Run this on another computer, so that the copy is not on th
 curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
 ```
 
-There are no automatic backups. To add missing books back from a copy, use Admin > Import.
+`scripts/upgrade.sh` also saves a copy on the VM before each upgrade. There are no other automatic backups. To add missing books back from a copy, use Admin > Import.
 
 ## Where the library is kept
 
@@ -113,9 +113,19 @@ sudo systemctl stop acme-bookshelf
 sudo mv /var/lib/acme-bookshelf/bookshelf.db ~/bookshelf-old.db
 ```
 
+For a `.db` backup made by `scripts/upgrade.sh`:
+
+```bash
+sudo install -o "$USER" -m 640 YOUR_BACKUP.db /var/lib/acme-bookshelf/bookshelf.db
+```
+
+Or for a `.json` backup:
+
 ```bash
 sudo install -o "$USER" -m 640 YOUR_BACKUP.json /var/lib/acme-bookshelf/db.json
 ```
+
+Then:
 
 ```bash
 sudo systemctl start acme-bookshelf
