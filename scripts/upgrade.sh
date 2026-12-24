@@ -101,7 +101,6 @@ main() {
         echo "Upgrade finished, but the number of books changed: $before, now $after."
         echo "If you did not change it yourself just now, your backup is $backup"
     fi
-    echo "The backup is on this computer. Copy it to another one now and then."
 }
 
 main "$@"

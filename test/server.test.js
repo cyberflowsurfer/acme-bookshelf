@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { openStore } from '../server/store.js';
 
 // Differs between runs, so that two can go on at once
 const PORT = 20000 + (process.pid % 20000);
@@ -45,6 +46,13 @@ test('the API saves changes, refuses stale and malformed ones, and survives bein
     assert.equal((await save(null, put('x'))).status, 428);
     assert.equal((await save(version, { library: [], wishlist: [] })).status, 400);
     assert.equal((await fetch(url('data'), { headers: { 'If-None-Match': version } })).status, 304);
+
+    const copy = path.join(dir, 'copy.db');
+    fs.writeFileSync(copy, Buffer.from(await (await fetch(url('backup'))).arrayBuffer()));
+    const restored = openStore(copy);
+    assert.deepEqual(restored.read().library.map((b) => b.id), ['phone']);
+    restored.close();
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['bookshelf.db', 'copy.db']);
 
     server.removeAllListeners('exit');
     const gone = new Promise((resolve) => server.once('exit', resolve));

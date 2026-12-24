@@ -37,6 +37,16 @@ To keep it from starting when the server restarts, run `sudo systemctl disable a
 
 **On a development computer**, press `Ctrl+C` in the terminal where `npm run dev` is running.
 
+## Backups
+
+The home server saves a complete copy of the library every day, including deleted books. That does not help if the server's disk is lost, so have a Mac fetch a copy every day too. On the Mac, in a copy of this repository:
+
+```bash
+./scripts/setup-mac-backups.sh
+```
+
+If the name `bookshelf.local` does not work, give the server's IP address: `./scripts/setup-mac-backups.sh http://192.168.1.50`. More about backups, and how to restore one: [deploy/README.md](deploy/README.md#backups).
+
 ## Upgrade to a new version
 
 Your library and your `.env` settings are kept.
@@ -53,13 +63,7 @@ It shows what is new and asks before doing anything. Then it backs up the librar
 
 If something is not right, it stops and says what to do. If the app does not start, see why with `journalctl -u acme-bookshelf -n 50`. New versions sometimes add settings: compare your `.env` with `.env.example`.
 
-The backups are complete copies, including deleted books, and old ones are not removed. They are on the server's own disk, so keep a copy on another computer too. Run this there; if the name does not work, use the server's IP address:
-
-```bash
-curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
-```
-
-To go back to a backup, see [Where the library is kept](deploy/README.md#where-the-library-is-kept).
+These copies are kept until you delete them. To go back to one, see [Restore a backup](deploy/README.md#restore-a-backup).
 
 ### On a development computer
 

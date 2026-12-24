@@ -86,24 +86,58 @@ See the logs:
 journalctl -u acme-bookshelf -n 50
 ```
 
-Back up the library. Run this on another computer, so that the copy is not on the VM:
+## Backups
+
+| Where | When | Folder |
+| --- | --- | --- |
+| The VM | Every day at 03:20, or at the next start if it was off | `/var/backups/acme-bookshelf` |
+| The VM | Before each upgrade with `scripts/upgrade.sh` | `~/bookshelf-backups` |
+| A Mac, once set up | Every day, as soon as both the Mac and the VM are on | `~/bookshelf-backups` on the Mac |
+
+Each is a complete copy, including deleted books, and is checked before it is kept. Daily copies are
+kept for the last 30 days, plus the first of every month. Copies from upgrades are not removed.
+
+**In the VM**, `deploy/install.sh` sets up the daily copy. See when it last ran, and what it said:
 
 ```bash
-curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
+systemctl list-timers acme-bookshelf-backup.timer
 ```
 
-`scripts/upgrade.sh` also saves a copy on the VM before each upgrade. There are no other automatic backups. To add missing books back from a copy, use Admin > Import.
+```bash
+journalctl -u acme-bookshelf-backup -n 20
+```
 
-## Where the library is kept
+**On a Mac**, get a copy of the repository if there is none yet, and run the setup in its folder. It asks
+for the Mac's password, because macOS can keep ordinary background jobs off the local network. It makes
+a first backup to show that it works.
 
-The library is a SQLite database, `/var/lib/acme-bookshelf/bookshelf.db`. Deleted books can be
-restored under Admin for a year.
+```bash
+git clone https://github.com/cyberflowsurfer/acme-bookshelf.git
+```
 
-The first start after updating from the older JSON storage moves `db.json` into the database,
-checks that nothing was lost, and keeps the old file as `db.json.migrated-<date>`.
+```bash
+./scripts/setup-mac-backups.sh
+```
 
-If the database is missing or damaged, the server stops with an error instead of starting an
-empty library. To replace the library with a backup, or start again from one:
+- If the VM's address changes, run it again with the new one: `./scripts/setup-mac-backups.sh http://192.168.1.50`
+- The Mac shows a notification if there has been no backup for three days. The log is `/Library/Logs/acme-bookshelf-backup.log`.
+- To turn it off, keeping your backups: `./scripts/setup-mac-backups.sh --remove`
+
+The Mac's copy is on the same machine as the VM if the VM runs on it. Time Machine, or a copy on another
+disk, covers losing that too.
+
+### Restore a backup
+
+To get back a few deleted books, use Admin > Deleted books instead.
+
+This replaces the whole library with the backup. Close all Bookshelf tabs first. If the backup is on the
+Mac, copy it to the VM, from the Mac:
+
+```bash
+scp ~/bookshelf-backups/bookshelf-YYYY-MM-DD.db YOUR_VM_USER@bookshelf.local:
+```
+
+Then, in the VM:
 
 ```bash
 sudo systemctl stop acme-bookshelf
@@ -113,13 +147,13 @@ sudo systemctl stop acme-bookshelf
 sudo mv /var/lib/acme-bookshelf/bookshelf.db ~/bookshelf-old.db
 ```
 
-For a `.db` backup made by `scripts/upgrade.sh`:
+For a `.db` backup:
 
 ```bash
 sudo install -o "$USER" -m 640 YOUR_BACKUP.db /var/lib/acme-bookshelf/bookshelf.db
 ```
 
-Or for a `.json` backup:
+Or for a `.json` file from Admin > Export or `/api/data`:
 
 ```bash
 sudo install -o "$USER" -m 640 YOUR_BACKUP.json /var/lib/acme-bookshelf/db.json
@@ -130,6 +164,20 @@ Then:
 ```bash
 sudo systemctl start acme-bookshelf
 ```
+## Where the library is kept
 
-Versions from before the database cannot read it. Before going back to one, save a copy with the
-`curl` command above, and put it at `/var/lib/acme-bookshelf/db.json` before starting the old version.
+The library is a SQLite database, `/var/lib/acme-bookshelf/bookshelf.db`. Deleted books can be
+restored under Admin for a year.
+
+The first start after updating from the older JSON storage moves `db.json` into the database,
+checks that nothing was lost, and keeps the old file as `db.json.migrated-<date>`.
+
+If the database is missing or damaged, the server stops with an error instead of starting an
+empty library. See [Restore a backup](#restore-a-backup).
+
+Versions from before the database cannot read it. Before going back to one, save a copy as JSON,
+and put it at `/var/lib/acme-bookshelf/db.json` before starting the old version:
+
+```bash
+curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
+```

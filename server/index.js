@@ -73,6 +73,17 @@ app.get('/api/deleted', (req, res) => {
     }
 });
 
+// Everything, including deleted books. Fetched daily by scripts/mac-backup-job.sh.
+app.get('/api/backup', (req, res) => {
+    try {
+        const copy = store.backup();
+        res.set('Cache-Control', 'no-store').attachment('bookshelf.db').type('application/vnd.sqlite3').send(copy);
+    } catch (err) {
+        console.error('Error making a backup:', err);
+        res.status(500).json({ error: 'Failed to make a backup' });
+    }
+});
+
 app.use('/api/scan', scanRoutes);
 
 app.get('/api/rss', async (req, res) => {
