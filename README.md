@@ -11,6 +11,56 @@ Needs Node 22.13 or later. Your books are stored in `server/bookshelf.db`, a SQL
 
 For an always-on home server, see [deploy/README.md](deploy/README.md). To run a built copy yourself: `npm run build`, then `NODE_ENV=production npm start` (port 3001, or set `PORT`; `DB_FILE` sets where data is kept).
 
+## Upgrade to a new version
+
+Your library and your `.env` settings are kept.
+
+### On the home server
+
+1. Save a copy of your library. Run this on another computer; if the name does not work, use the server's IP address:
+
+   ```bash
+   curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
+   ```
+
+2. Close any open Bookshelf tabs, including on phones.
+3. On the server, in the app's folder, see what is new:
+
+   ```bash
+   git fetch origin && git log --oneline HEAD..origin/main
+   ```
+
+   If this lists nothing, you already have the latest version.
+4. Get the new version, then build and restart the app:
+
+   ```bash
+   git pull --ff-only origin main
+   ```
+
+   ```bash
+   sudo ./deploy/install.sh
+   ```
+
+5. Reopen the app and check that your books are there.
+
+If the pull is refused, nothing has changed; run `git status` to see what differs on the server. If the app does not start, see why with `journalctl -u acme-bookshelf -n 50`. New versions sometimes add settings: compare your `.env` with `.env.example`.
+
+### On a development computer
+
+Use Admin → Export to save a copy of your library, stop the app, then:
+
+```bash
+git pull --ff-only origin main
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
 ## Scan a shelf from your phone
 
 1. Copy `.env.example` to `.env` and fill it in. Restart the app.
