@@ -43,33 +43,23 @@ Your library and your `.env` settings are kept.
 
 ### On the home server
 
-1. Save a copy of your library. Run this on another computer; if the name does not work, use the server's IP address:
+Close any open Bookshelf tabs, including on phones. Then, in the app's folder on the server:
 
-   ```bash
-   curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
-   ```
+```bash
+./scripts/upgrade.sh
+```
 
-2. Close any open Bookshelf tabs, including on phones. You do not need to stop the app; step 4 restarts it.
-3. On the server, in the app's folder, see what is new:
+It shows what is new and asks before doing anything. Then it backs up the library to `~/bookshelf-backups`, gets the new version, builds and restarts the app, and checks that no books went missing. It asks for your password when it needs it, so do not run it with `sudo`.
 
-   ```bash
-   git fetch origin && git log --oneline HEAD..origin/main
-   ```
+If something is not right, it stops and says what to do. If the app does not start, see why with `journalctl -u acme-bookshelf -n 50`. New versions sometimes add settings: compare your `.env` with `.env.example`.
 
-   If this lists nothing, you already have the latest version.
-4. Get the new version, then build and restart the app:
+The backups are complete copies, including deleted books, and old ones are not removed. They are on the server's own disk, so keep a copy on another computer too. Run this there; if the name does not work, use the server's IP address:
 
-   ```bash
-   git pull --ff-only origin main
-   ```
+```bash
+curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
+```
 
-   ```bash
-   sudo ./deploy/install.sh
-   ```
-
-5. Reopen the app and check that your books are there.
-
-If the pull is refused, nothing has changed; run `git status` to see what differs on the server. If the app does not start, see why with `journalctl -u acme-bookshelf -n 50`. New versions sometimes add settings: compare your `.env` with `.env.example`.
+To go back to a backup, see [Where the library is kept](deploy/README.md#where-the-library-is-kept).
 
 ### On a development computer
 
