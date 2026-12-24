@@ -1,11 +1,10 @@
 import express from 'express';
-import crypto from 'crypto';
-import fs from 'fs';
 import path from 'path';
 import process from 'process';
 import { fileURLToPath } from 'url';
 import Parser from 'rss-parser';
 import scanRoutes from './scan/routes.js';
+import { InvalidChanges, openLibrary } from './store.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,61 +20,56 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 // In development only this machine can connect; phones and other computers go through Vite.
 const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? undefined : '127.0.0.1');
-const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'db.json');
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const parser = new Parser();
 
 app.use(express.json({ limit: '50mb' }));
 
-// Ensure DB file exists
-if (!fs.existsSync(DB_FILE)) {
-    const initialData = {
-        library: [],
-        wishlist: [],
-        tags: ['Fiction', 'Non-fiction', 'Sci-Fi', 'Technology', 'Biography']
-    };
-    fs.writeFileSync(DB_FILE, JSON.stringify(initialData, null, 2));
+let store;
+try {
+    store = openLibrary(process.env.DB_FILE, { defaultDir: __dirname, create: process.env.CREATE_LIBRARY === '1' });
+} catch (err) {
+    console.error('Could not open the library:', err.message);
+    process.exit(1);
 }
 
-// Identifies the exact contents of the database, so saves based on old data can be refused
-const versionOf = (text) => `"${crypto.createHash('sha256').update(text).digest('hex')}"`;
+const etag = (version) => `"${version}"`;
 
 app.get('/api/data', (req, res) => {
     try {
-        const data = fs.readFileSync(DB_FILE, 'utf8');
-        res.set('ETag', versionOf(data)).json(JSON.parse(data));
+        const version = etag(store.version());
+        res.set({ ETag: version, 'Cache-Control': 'no-store' });
+        if (req.get('If-None-Match') === version) return res.status(304).end();
+        res.json(store.read());
     } catch (err) {
         console.error('Error reading database:', err);
         res.status(500).json({ error: 'Failed to read database' });
     }
 });
 
-app.post('/api/data', (req, res) => {
+app.post('/api/changes', (req, res) => {
+    const base = req.get('If-Match');
+    if (!base) return res.status(428).json({ error: 'Missing If-Match header. Reload the page.' });
     try {
-        const baseVersion = req.get('If-Match');
-        if (!baseVersion) {
-            return res.status(428).json({ error: 'Missing If-Match header. Reload the page.' });
+        const version = store.apply(base.replaceAll('"', ''), req.body);
+        if (version === null) {
+            // Someone else saved first: send the current data back so the client can merge
+            return res.status(409).set('ETag', etag(store.version())).json(store.read());
         }
-        // Everything below is synchronous, so no other save can happen in between
-        const current = fs.readFileSync(DB_FILE, 'utf8');
-        if (baseVersion !== versionOf(current)) {
-            // Someone else saved first: send their data back so the client can merge
-            return res.status(409).set('ETag', versionOf(current)).json(JSON.parse(current));
-        }
-
-        if (!Array.isArray(req.body?.library) || !Array.isArray(req.body?.wishlist)) {
-            return res.status(400).json({ error: 'Invalid data' });
-        }
-
-        const text = JSON.stringify(req.body, null, 2);
-        // Write then rename, so a power cut mid-save can't leave a truncated database
-        const tmpFile = `${DB_FILE}.tmp`;
-        fs.writeFileSync(tmpFile, text);
-        fs.renameSync(tmpFile, DB_FILE);
-        res.set('ETag', versionOf(text)).json({ success: true });
+        res.set('ETag', etag(version)).json({ success: true });
     } catch (err) {
+        if (err instanceof InvalidChanges) return res.status(400).json({ error: err.message });
         console.error('Error writing database:', err);
-        res.status(500).json({ error: 'Failed to save database' });
+        res.status(500).json({ error: 'Failed to save changes' });
+    }
+});
+
+app.get('/api/deleted', (req, res) => {
+    try {
+        res.set('Cache-Control', 'no-store').json(store.deletedBooks());
+    } catch (err) {
+        console.error('Error reading deleted books:', err);
+        res.status(500).json({ error: 'Failed to read deleted books' });
     }
 });
 

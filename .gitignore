@@ -25,4 +25,4 @@ dist-ssr
 
 # Settings and API keys
 .env
-server/db.json.tmp
+server/bookshelf.db*

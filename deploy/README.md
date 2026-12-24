@@ -38,21 +38,8 @@ for the VM in your router's DHCP settings so it does not change.
 
 ## 3. Bring over your current library
 
-The first install starts from the `server/db.json` committed in the repository. If the
-copy on your Mac is newer, run this on the Mac, from its checkout:
-
-```bash
-scp server/db.json YOUR_VM_USER@bookshelf.local:/tmp/db.json
-```
-
-Then in the VM (this replaces the VM's library):
-
-```bash
-sudo cp /tmp/db.json /var/lib/acme-bookshelf/db.json && sudo systemctl restart acme-bookshelf
-```
-
-Close any open Bookshelf tabs first, and reopen them afterwards. To add to the VM's
-library instead of replacing it, use Admin > Export on the Mac and Admin > Import on the VM.
+The first install starts from the `server/db.json` committed in the repository. To add
+books from another copy, use Admin > Export there and Admin > Import on the VM.
 
 ## 4. Set up shelf scanning (optional)
 
@@ -102,8 +89,40 @@ See the logs:
 journalctl -u acme-bookshelf -n 50
 ```
 
-Back up the library:
+Back up the library. Run this on another computer, so that the copy is not on the VM:
 
 ```bash
-sudo cp /var/lib/acme-bookshelf/db.json ~/bookshelf-$(date +%F).json
+curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
 ```
+
+There are no automatic backups. To add missing books back from a copy, use Admin > Import.
+
+## Where the library is kept
+
+The library is a SQLite database, `/var/lib/acme-bookshelf/bookshelf.db`. Deleted books can be
+restored under Admin for a year.
+
+The first start after updating from the older JSON storage moves `db.json` into the database,
+checks that nothing was lost, and keeps the old file as `db.json.migrated-<date>`.
+
+If the database is missing or damaged, the server stops with an error instead of starting an
+empty library. To replace the library with a backup, or start again from one:
+
+```bash
+sudo systemctl stop acme-bookshelf
+```
+
+```bash
+sudo mv /var/lib/acme-bookshelf/bookshelf.db ~/bookshelf-old.db
+```
+
+```bash
+sudo install -o "$USER" -m 640 YOUR_BACKUP.json /var/lib/acme-bookshelf/db.json
+```
+
+```bash
+sudo systemctl start acme-bookshelf
+```
+
+Versions from before the database cannot read it. Before going back to one, save a copy with the
+`curl` command above, and put it at `/var/lib/acme-bookshelf/db.json` before starting the old version.

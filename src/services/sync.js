@@ -1,6 +1,7 @@
+import { diffShelf, emptyShelf } from '../lib/shelf.js';
 import { isEqual, mergeShelf } from './merge.js';
 
-const EMPTY = { library: [], wishlist: [], tags: [], following: [], topics: [], authorProfiles: {} };
+const EMPTY = emptyShelf();
 const RETRY_MS = 5000;
 
 const pickData = (state) => JSON.parse(JSON.stringify(
@@ -18,7 +19,7 @@ const reuseItems = (next, current) => Object.fromEntries(Object.entries(next).ma
 /**
  * Keep a zustand store in step with the server.
  *
- * Every save names the version it was based on. If another computer saved in between,
+ * A save sends only the books and other entries that changed, and names the version it was based on. If another computer saved in between,
  * the server refuses with 409 and we merge its data with ours and try again.
  * Nothing is saved until the server's data has been loaded.
  * `prepare` can bring loaded data up to date with the current format.
@@ -43,9 +44,13 @@ export const createSync = (store, { fetchFn = (...args) => fetch(...args), prepa
     };
 
     const load = async () => {
-        const response = await fetchFn('/api/data', { cache: 'no-store' });
+        const response = await fetchFn('/api/data', {
+            cache: 'no-store',
+            headers: version === null ? {} : { 'If-None-Match': version },
+        });
+        if (response.status === 304) return;
         if (!response.ok) throw new Error(`Loading failed: ${response.status}`);
-        if (response.headers.get('ETag') !== version) await receive(response);
+        await receive(response);
     };
 
     const saveChanges = async () => {
@@ -53,10 +58,10 @@ export const createSync = (store, { fetchFn = (...args) => fetch(...args), prepa
             const local = pickData(store.getState());
             if (isEqual(local, base)) return;
 
-            const response = await fetchFn('/api/data', {
+            const response = await fetchFn('/api/changes', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'If-Match': version },
-                body: JSON.stringify(local),
+                body: JSON.stringify(diffShelf(base, local, isEqual)),
             });
             if (response.status === 409) {
                 await receive(response);
