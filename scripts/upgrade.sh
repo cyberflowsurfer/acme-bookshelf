@@ -41,7 +41,11 @@ main() {
     [[ $EUID -ne 0 ]] || fail "Run this as your normal user, without sudo. It asks for your password when needed."
 
     cd "$(dirname "${BASH_SOURCE[0]}")/.."
-    [[ "$(git branch --show-current)" == main ]] || fail "This checkout is not on the main branch. Run: git switch main"
+    [[ "$(git branch --show-current)" == main ]] || {
+        echo "This checkout is not on the main branch. Nothing was upgraded. To move it there, run these, then try again:" >&2
+        echo "  git fetch origin main:main" >&2
+        fail "  git switch main"
+    }
     [[ -z "$(git status --porcelain --untracked-files=no)" ]] || {
         git status --short --untracked-files=no >&2
         fail "The files above were changed on this computer. Nothing was upgraded."
