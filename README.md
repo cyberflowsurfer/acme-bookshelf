@@ -11,6 +11,32 @@ Needs Node 22.13 or later. Your books are stored in `server/bookshelf.db`, a SQL
 
 For an always-on home server, see [deploy/README.md](deploy/README.md). To run a built copy yourself: `npm run build`, then `NODE_ENV=production npm start` (port 3001, or set `PORT`; `DB_FILE` sets where data is kept).
 
+## Stop and start the app
+
+Stopping the app does not affect your library.
+
+**On the home server**, the app runs as a service. Stop it with:
+
+```bash
+sudo systemctl stop acme-bookshelf
+```
+
+It stays stopped until you start it again or the server restarts:
+
+```bash
+sudo systemctl start acme-bookshelf
+```
+
+To check whether it is running:
+
+```bash
+systemctl status acme-bookshelf --no-pager
+```
+
+To keep it from starting when the server restarts, run `sudo systemctl disable acme-bookshelf`. Undo that with `enable` in place of `disable`; upgrading also turns it back on.
+
+**On a development computer**, press `Ctrl+C` in the terminal where `npm run dev` is running.
+
 ## Upgrade to a new version
 
 Your library and your `.env` settings are kept.
@@ -23,7 +49,7 @@ Your library and your `.env` settings are kept.
    curl -f http://bookshelf.local/api/data -o bookshelf-$(date +%F).json
    ```
 
-2. Close any open Bookshelf tabs, including on phones.
+2. Close any open Bookshelf tabs, including on phones. You do not need to stop the app; step 4 restarts it.
 3. On the server, in the app's folder, see what is new:
 
    ```bash
