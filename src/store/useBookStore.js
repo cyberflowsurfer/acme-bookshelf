@@ -115,6 +115,17 @@ const useBookStore = create(
             return report;
         },
 
+        // Put deleted books back where they were, keeping anything that has been added since.
+        restoreBooks: (items) =>
+            set((state) => {
+                const has = (id) => [...state.library, ...state.wishlist].some((b) => b.id === id);
+                const from = (section) => items.filter((item) => item.section === section && !has(item.book.id)).map((item) => item.book);
+                return {
+                    library: [...from('library').map(normalizeBook), ...state.library],
+                    wishlist: [...from('wishlist'), ...state.wishlist],
+                };
+            }),
+
         reset: () => set({ library: [], wishlist: [], tags: ['Fiction', 'Non-fiction', 'Sci-Fi', 'Technology', 'Biography'], following: [], topics: [], authorProfiles: {} })
     })
 );

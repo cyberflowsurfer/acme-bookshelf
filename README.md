@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-Your books are stored in `server/db.json`. Run the tests with `npm test`.
+Needs Node 22.13 or later. Your books are stored in `server/bookshelf.db`, a SQLite database made from `server/db.json` the first time the app starts. Run the tests with `npm test`.
 
 For an always-on home server, see [deploy/README.md](deploy/README.md). To run a built copy yourself: `npm run build`, then `NODE_ENV=production npm start` (port 3001, or set `PORT`; `DB_FILE` sets where data is kept).
 

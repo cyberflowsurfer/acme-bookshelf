@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { exportData, readImportFile } from '../services/storage';
 import { mergeImport } from '../lib/importer';
+import DeletedBooks from '../components/DeletedBooks';
 import ImportSummary from '../components/ImportSummary';
 import useBookStore from '../store/useBookStore';
 import { useNotification } from '../context/NotificationContext';
@@ -97,6 +98,7 @@ const Admin = () => {
                         </div>
                     )}
                 </div>
+                <DeletedBooks />
             </div>
         </div>
     );

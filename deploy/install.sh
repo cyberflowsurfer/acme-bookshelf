@@ -14,10 +14,10 @@ DATA_DIR=/var/lib/acme-bookshelf
 SERVICE=acme-bookshelf
 
 node_ok() {
-    # Vite 7 needs Node 20.19+ or 22.12+
+    # The database uses node:sqlite, which needs Node 22.13+
     command -v node >/dev/null && command -v npm >/dev/null && node -e '
         const [a, b] = process.versions.node.split(".").map(Number);
-        process.exit((a === 20 && b >= 19) || (a === 22 && b >= 12) || a > 22 ? 0 : 1)'
+        process.exit((a === 22 && b >= 13) || a > 23 ? 0 : 1)'
 }
 
 echo "==> Installing system packages"
@@ -35,8 +35,8 @@ sudo -u "$APP_USER" -H bash -c 'cd "$1" && npm ci && npm run build' _ "$APP_DIR"
 
 echo "==> Preparing data in $DATA_DIR"
 install -d -o "$APP_USER" -m 750 "$DATA_DIR"
-if [[ ! -e "$DATA_DIR/db.json" ]]; then
-    # First install only: start from the library in the checkout
+if ! compgen -G "$DATA_DIR/bookshelf.db*" >/dev/null && ! compgen -G "$DATA_DIR/db.json*" >/dev/null; then
+    # First install only: start from the library in the checkout. The server moves it into a database.
     install -o "$APP_USER" -m 640 "$APP_DIR/server/db.json" "$DATA_DIR/db.json"
 fi
 
@@ -51,7 +51,7 @@ User=$APP_USER
 WorkingDirectory=$APP_DIR
 Environment=NODE_ENV=production
 Environment=PORT=80
-Environment=DB_FILE=$DATA_DIR/db.json
+Environment=DB_FILE=$DATA_DIR/bookshelf.db
 ExecStart=$(command -v node) server/index.js
 Restart=always
 RestartSec=3

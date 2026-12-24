@@ -121,7 +121,7 @@ The review is kept in `sessionStorage` (without photos) so that a refresh does n
 
 Adding books builds an import file in memory and runs it through the same merge as Admin → Import, so there is one path into the library.
 
-Each save names the version of the data it was based on. If another device has saved since, the server refuses and sends back the newer data, and the app merges the two and saves again. This protects every edit in the app, not just scans. See `src/services/sync.js`.
+Books are stored one per row in SQLite (`server/store.js`), and a save sends only what changed. Each save names the version of the data it was based on. If another device has saved since, the server refuses and sends back the newer data, and the app merges the two and saves again. This protects every edit in the app, not just scans. See `src/services/sync.js`.
 
 ### 6. Import file and book record
 
