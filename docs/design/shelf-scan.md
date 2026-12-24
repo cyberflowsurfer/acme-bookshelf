@@ -121,7 +121,7 @@ The review is kept in `sessionStorage` (without photos) so that a refresh does n
 
 Adding books builds an import file in memory and runs it through the same merge as Admin → Import, so there is one path into the library.
 
-`/api/data` returns a revision with the data, and a save must name the revision it was based on. If the data has changed since, the save is refused with a `409`, and the tab loads the newer data and asks the user to redo their last change. This protects every edit in the app, not just scans.
+Each save names the version of the data it was based on. If another device has saved since, the server refuses and sends back the newer data, and the app merges the two and saves again. This protects every edit in the app, not just scans. See `src/services/sync.js`.
 
 ### 6. Import file and book record
 
@@ -166,7 +166,7 @@ IDs are the Google volume ID, `ol-<work key>` for Open Library, or `manual-<rand
 
 - Photos go to the Anthropic API to be read. The app never writes them to disk. Lookups send only the title and authors.
 - API keys live in `.env`, which git ignores.
-- The app has no login. The API accepts connections only from its own machine, and phones reach it through the Vite server, so anyone on the home network can use the app and spend API credit. Photos are capped at 60 an hour.
+- The app has no login. Anyone on the home network can use it and spend API credit. Photos are capped at 60 an hour.
 - Until a model is configured, `/scan` explains the setup. If one photo or lookup fails, the rest continue and the failed one can be retried.
 
 ## Next

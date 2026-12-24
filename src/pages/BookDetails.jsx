@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Calendar, Save, Trash2, Tag, BookHeart, Eye, EyeOff } from 'lucide-react';
 import useBookStore from '../store/useBookStore';
@@ -38,9 +38,22 @@ const BookDetails = () => {
     const inLibrary = library.find(b => b.id === id);
     const inWishlist = wishlist.find(b => b.id === id);
 
+    const isDirtyRef = useRef(false);
+    const loadedIdRef = useRef(null);
     useEffect(() => {
+        isDirtyRef.current = isDirty;
+    }, [isDirty]);
+
+    useEffect(() => {
+        let cancelled = false;
         const loadBook = async () => {
-            setLoading(true);
+            // The same book can change under us when another computer saves it.
+            // Then update in place, without discarding what the user is typing.
+            const isUpdate = loadedIdRef.current === id;
+            if (!isUpdate) {
+                setLoading(true);
+                setIsDirty(false);
+            }
             let foundBook = inLibrary || inWishlist;
 
             if (!foundBook) {
@@ -50,15 +63,19 @@ const BookDetails = () => {
                 } catch (e) {
                     console.error("Failed to load book", e);
                 }
+                if (cancelled) return;
             }
 
             if (foundBook) {
+                loadedIdRef.current = id;
                 setBook(foundBook);
-                setNotes(foundBook.notes || '');
-                setReadDate(foundBook.readDate || '');
+                if (!isUpdate || !isDirtyRef.current) {
+                    setNotes(foundBook.notes || '');
+                    setReadDate(foundBook.readDate || '');
+                }
 
                 // Fetch author books
-                const author = foundBook.volumeInfo?.authors?.[0];
+                const author = !isUpdate && foundBook.volumeInfo?.authors?.[0];
                 if (author) {
                     getAuthorBooks(author).then(data => {
                         // Filter out current book
@@ -71,6 +88,7 @@ const BookDetails = () => {
         };
 
         loadBook();
+        return () => { cancelled = true; };
     }, [id, inLibrary, inWishlist]);
 
     const { showNotification } = useNotification();

@@ -10,12 +10,21 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Save, Plus, Trash2 } from 'lucide-react';
+import { merge } from '../services/merge';
+
+const toPlain = (value) => JSON.parse(JSON.stringify(value));
 
 const BookMindMap = ({ initialNodes = [], initialEdges = [], onSave }) => {
     // Flow state
     const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
     const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+    // The saved map our edits started from, to combine with saves from other computers
+    const baseRef = React.useRef(null);
+    if (baseRef.current === null) {
+        baseRef.current = toPlain({ nodes: initialNodes, edges: initialEdges });
+    }
 
     // Initial node if empty
     React.useEffect(() => {
@@ -52,7 +61,15 @@ const BookMindMap = ({ initialNodes = [], initialEdges = [], onSave }) => {
 
     // Manual Save
     const handleSave = () => {
-        onSave({ nodes, edges });
+        const saved = toPlain({ nodes: initialNodes, edges: initialEdges });
+        const merged = merge(baseRef.current, toPlain({ nodes, edges }), saved);
+        // Drop connections to concepts deleted on either side
+        const nodeIds = new Set(merged.nodes.map((node) => node.id));
+        merged.edges = merged.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target));
+        baseRef.current = merged;
+        setNodes(merged.nodes);
+        setEdges(merged.edges);
+        onSave(merged);
         setHasUnsavedChanges(false);
     };
 
