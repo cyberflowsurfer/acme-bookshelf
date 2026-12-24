@@ -1,24 +1,8 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Camera, Library, Search, BookOpen, BookHeart, Settings, Users } from 'lucide-react';
-import useBookStore from '../store/useBookStore';
-import { setSaveProblemHandler } from '../services/serverStorage';
-import { useNotification } from '../context/NotificationContext';
 
 const Layout = () => {
-    const { showNotification } = useNotification();
-
-    useEffect(() => {
-        setSaveProblemHandler((problem) => {
-            if (problem === 'conflict') {
-                useBookStore.persist.rehydrate();
-                showNotification('Your books were changed on another device or tab. The latest version is loaded; please redo your last change.', 'error', 10000);
-            } else {
-                showNotification('Your last change could not be saved. Check that the server is running, then reload.', 'error', 10000);
-            }
-        });
-    }, [showNotification]);
-
     const navItems = [
         { to: '/', label: 'Home', icon: BookOpen },
         { to: '/find', label: 'Find Books', icon: Search },

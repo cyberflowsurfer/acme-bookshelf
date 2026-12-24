@@ -9,10 +9,12 @@ npm run dev
 
 Your books are stored in `server/db.json`. Run the tests with `npm test`.
 
+For an always-on home server, see [deploy/README.md](deploy/README.md). To run a built copy yourself: `npm run build`, then `NODE_ENV=production npm start` (port 3001, or set `PORT`; `DB_FILE` sets where data is kept).
+
 ## Scan a shelf from your phone
 
 1. Copy `.env.example` to `.env` and fill it in. Restart the app.
-2. Connect your phone to the same network and open the "Network" address that `npm run dev` prints.
+2. Connect your phone to the same network and open the "Network" address that `npm run dev` prints, or your server's address.
 3. Open **Scan**, photograph 20 to 30 books at a time, check the list and add them.
 
 The app has no login, so run it only on a network you trust. How it works: [docs/design/shelf-scan.md](docs/design/shelf-scan.md).

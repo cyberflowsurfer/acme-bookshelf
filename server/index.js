@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import process from 'process';
 import { fileURLToPath } from 'url';
 import Parser from 'rss-parser';
 import scanRoutes from './scan/routes.js';
@@ -18,7 +19,10 @@ try {
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const DB_FILE = process.env.BOOKSHELF_DB || path.join(__dirname, 'db.json');
+// In development only this machine can connect; phones and other computers go through Vite.
+const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? undefined : '127.0.0.1');
+const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'db.json');
+const DIST_DIR = path.join(__dirname, '..', 'dist');
 const parser = new Parser();
 
 app.use(express.json({ limit: '50mb' }));
@@ -33,15 +37,13 @@ if (!fs.existsSync(DB_FILE)) {
     fs.writeFileSync(DB_FILE, JSON.stringify(initialData, null, 2));
 }
 
-// Identifies the exact contents of the database, so that a save based on older contents can be refused.
-const revisionOf = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
+// Identifies the exact contents of the database, so saves based on old data can be refused
+const versionOf = (text) => `"${crypto.createHash('sha256').update(text).digest('hex')}"`;
 
 app.get('/api/data', (req, res) => {
     try {
         const data = fs.readFileSync(DB_FILE, 'utf8');
-        res.set('X-Revision', revisionOf(data));
-        res.set('Cache-Control', 'no-store');
-        res.json(JSON.parse(data));
+        res.set('ETag', versionOf(data)).json(JSON.parse(data));
     } catch (err) {
         console.error('Error reading database:', err);
         res.status(500).json({ error: 'Failed to read database' });
@@ -50,19 +52,27 @@ app.get('/api/data', (req, res) => {
 
 app.post('/api/data', (req, res) => {
     try {
-        const data = req.body;
-        if (!Array.isArray(data?.library) || !Array.isArray(data?.wishlist)) {
+        const baseVersion = req.get('If-Match');
+        if (!baseVersion) {
+            return res.status(428).json({ error: 'Missing If-Match header. Reload the page.' });
+        }
+        // Everything below is synchronous, so no other save can happen in between
+        const current = fs.readFileSync(DB_FILE, 'utf8');
+        if (baseVersion !== versionOf(current)) {
+            // Someone else saved first: send their data back so the client can merge
+            return res.status(409).set('ETag', versionOf(current)).json(JSON.parse(current));
+        }
+
+        if (!Array.isArray(req.body?.library) || !Array.isArray(req.body?.wishlist)) {
             return res.status(400).json({ error: 'Invalid data' });
         }
-        const current = revisionOf(fs.readFileSync(DB_FILE, 'utf8'));
-        if (req.get('X-Revision') !== current) {
-            return res.status(409).json({ error: 'The data was changed somewhere else' });
-        }
-        const text = JSON.stringify(data, null, 2);
-        // Write to one side first, so that a crash cannot leave a half-written database.
-        fs.writeFileSync(`${DB_FILE}.tmp`, text);
-        fs.renameSync(`${DB_FILE}.tmp`, DB_FILE);
-        res.json({ success: true, revision: revisionOf(text) });
+
+        const text = JSON.stringify(req.body, null, 2);
+        // Write then rename, so a power cut mid-save can't leave a truncated database
+        const tmpFile = `${DB_FILE}.tmp`;
+        fs.writeFileSync(tmpFile, text);
+        fs.renameSync(tmpFile, DB_FILE);
+        res.set('ETag', versionOf(text)).json({ success: true });
     } catch (err) {
         console.error('Error writing database:', err);
         res.status(500).json({ error: 'Failed to save database' });
@@ -86,7 +96,17 @@ app.get('/api/rss', async (req, res) => {
     }
 });
 
-// Only this machine can connect directly. Phones reach the API through the Vite server.
-app.listen(PORT, '127.0.0.1', () => {
+app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'Not found' });
+});
+
+// Serve the built frontend (npm run build). In development Vite serves it instead.
+app.use(express.static(DIST_DIR));
+app.get('/{*path}', (req, res) => {
+    res.sendFile('index.html', { root: DIST_DIR });
+});
+
+app.listen(PORT, HOST, (err) => {
+    if (err) throw err;
     console.log(`Server running on http://localhost:${PORT}`);
 });
