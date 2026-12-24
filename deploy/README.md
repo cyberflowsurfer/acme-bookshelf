@@ -77,11 +77,8 @@ Restart the Mac once and check that the app comes back.
 
 ## Everyday commands (in the VM)
 
-Update to the latest version, keeping your data:
-
-```bash
-git pull && sudo ./deploy/install.sh
-```
+To update to the latest version, see [Upgrade to a new version](../README.md#upgrade-to-a-new-version).
+To stop or start the app, see [Stop and start the app](../README.md#stop-and-start-the-app).
 
 See the logs:
 
