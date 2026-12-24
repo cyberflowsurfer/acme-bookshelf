@@ -11,6 +11,7 @@ fi
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR=/var/lib/acme-bookshelf
+BACKUP_DIR=/var/backups/acme-bookshelf
 SERVICE=acme-bookshelf
 
 node_ok() {
@@ -23,7 +24,7 @@ node_ok() {
 echo "==> Installing system packages"
 apt-get update -q
 # avahi-daemon makes the VM reachable as <hostname>.local
-apt-get install -yq curl ca-certificates avahi-daemon
+apt-get install -yq curl ca-certificates avahi-daemon sqlite3
 if ! node_ok; then
     curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource_setup.sh
     bash /tmp/nodesource_setup.sh
@@ -63,6 +64,32 @@ ReadWritePaths=$DATA_DIR
 [Install]
 WantedBy=multi-user.target
 UNIT
+
+install -d -o "$APP_USER" -m 750 "$BACKUP_DIR"
+cat > "/etc/systemd/system/$SERVICE-backup.service" <<UNIT
+[Unit]
+Description=Back up the Acme Bookshelf library
+
+[Service]
+Type=oneshot
+User=$APP_USER
+ExecStart=/bin/bash "$APP_DIR/scripts/backup.sh" $DATA_DIR/bookshelf.db $BACKUP_DIR
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=$BACKUP_DIR
+UNIT
+cat > "/etc/systemd/system/$SERVICE-backup.timer" <<UNIT
+[Unit]
+Description=Back up the Acme Bookshelf library every day
+
+[Timer]
+OnCalendar=*-*-* 03:20
+# Catch up after the server has been off
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
 systemctl enable "$SERVICE"
 systemctl restart "$SERVICE"
@@ -73,6 +100,12 @@ for _ in {1..10}; do
         echo "Acme Bookshelf is running. From any computer on your network, open:"
         echo "  http://$(hostname -s).local"
         for ip in $(hostname -I); do [[ $ip == *:* ]] || echo "  http://$ip"; done
+        echo
+        if systemctl enable --now "$SERVICE-backup.timer" && systemctl start "$SERVICE-backup.service"; then
+            echo "The library is backed up every day to $BACKUP_DIR"
+        else
+            echo "WARNING: the daily backup is not working. Check: journalctl -u $SERVICE-backup -n 20" >&2
+        fi
         exit 0
     fi
     sleep 1

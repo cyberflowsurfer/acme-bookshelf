@@ -203,7 +203,20 @@ export const openStore = (file, { create = false, initial = emptyShelf() } = {})
         return [...groups.values()];
     };
 
-    return { version, read, apply, deletedBooks, close: () => db.close() };
+    /** A complete copy of the database, as the contents of a file. */
+    const backup = () => {
+        // Beside the database, because the service may write nowhere else
+        const copy = path.join(path.dirname(file), 'backup.tmp');
+        try {
+            fs.rmSync(copy, { force: true });
+            db.prepare('VACUUM INTO ?').run(copy);
+            return fs.readFileSync(copy);
+        } finally {
+            fs.rmSync(copy, { force: true });
+        }
+    };
+
+    return { version, read, apply, deletedBooks, backup, close: () => db.close() };
 };
 
 /** Give every book in an old JSON library its own id, without dropping any. */

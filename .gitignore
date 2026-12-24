@@ -26,3 +26,4 @@ dist-ssr
 # Settings and API keys
 .env
 server/bookshelf.db*
+server/backup.tmp
