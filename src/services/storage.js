@@ -1,45 +1,33 @@
 import useBookStore from '../store/useBookStore';
+import { createBookshelfFile, validateFile } from '../lib/importer';
 
-export const exportData = () => {
-    const state = useBookStore.getState();
-    const data = {
-        library: state.library,
-        wishlist: state.wishlist,
-        tags: state.tags,
-        exportDate: new Date().toISOString(),
-        version: 1
-    };
-
+export const downloadJson = (data, filename) => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `bookshelf-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 };
 
-export const importData = (file) => {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            try {
-                const data = JSON.parse(event.target.result);
-                // Validate data structure if needed
-                if (!Array.isArray(data.library) || !Array.isArray(data.wishlist)) {
-                    reject(new Error("Invalid file format"));
-                    return;
-                }
+export const exportData = () => {
+    const { library, wishlist, tags, following, topics, authorProfiles } = useBookStore.getState();
+    downloadJson(
+        createBookshelfFile({ library, wishlist, tags, following, topics, authorProfiles }),
+        `bookshelf-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    );
+};
 
-                useBookStore.getState().importData(data);
-                resolve(data);
-            } catch (error) {
-                reject(error);
-            }
-        };
-        reader.onerror = (error) => reject(error);
-        reader.readAsText(file);
-    });
+/** Read and check an import file without changing anything. */
+export const readImportFile = async (file) => {
+    let data;
+    try {
+        data = JSON.parse(await file.text());
+    } catch {
+        throw new Error('This file is not valid JSON.');
+    }
+    return validateFile(data);
 };

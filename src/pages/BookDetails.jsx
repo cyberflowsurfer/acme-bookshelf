@@ -6,6 +6,8 @@ import { getBookDetails, getAuthorBooks } from '../services/googleBooks';
 import { useNotification } from '../context/NotificationContext';
 import TagControl from '../components/TagControl';
 import BookMindMap from '../components/BookMindMap';
+import StatusSelect from '../components/StatusSelect';
+import AddToLibraryModal from '../components/AddToLibraryModal';
 
 const BookDetails = () => {
     const { id } = useParams();
@@ -18,7 +20,7 @@ const BookDetails = () => {
     const updateBook = store.updateBook;
     const addToLibrary = store.addToLibrary;
     const addToWishlist = store.addToWishlist;
-    const removeFromLibrary = store.removeFromLibrary;
+    const setStatus = store.setStatus;
     const removeFromWishlist = store.removeFromWishlist;
     const following = store.following || [];
     const followAuthor = store.followAuthor;
@@ -29,6 +31,7 @@ const BookDetails = () => {
     const [authorBooks, setAuthorBooks] = useState([]);
     const [notes, setNotes] = useState('');
     const [readDate, setReadDate] = useState('');
+    const [isAdding, setIsAdding] = useState(false);
     const [isDirty, setIsDirty] = useState(false);
     const [activeTab, setActiveTab] = useState('overview');
 
@@ -96,7 +99,7 @@ const BookDetails = () => {
             showNotification('Mind map saved!', 'success');
         } else {
             if (window.confirm("Add to library to save mind map?")) {
-                addToLibrary({ ...newBookData, readDate: new Date().toISOString().split('T')[0] });
+                addToLibrary(newBookData);
                 if (inWishlist) removeFromWishlist(id);
                 setBook(newBookData);
                 showNotification('Book added and mind map saved!', 'success');
@@ -125,6 +128,15 @@ const BookDetails = () => {
 
     return (
         <div className="space-y-8 animate-fade-in">
+            <AddToLibraryModal
+                isOpen={isAdding}
+                onClose={() => setIsAdding(false)}
+                book={book}
+                onConfirm={(details) => {
+                    addToLibrary({ ...book, ...details });
+                    if (inWishlist) removeFromWishlist(id);
+                }}
+            />
             <button
                 onClick={() => navigate(-1)}
                 className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700"
@@ -209,6 +221,14 @@ const BookDetails = () => {
                         {inLibrary && (
                             <div className="mt-8 flex items-center space-x-4">
                                 <div>
+                                    <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                                    <StatusSelect id="status" value={inLibrary.status} onChange={(status) => {
+                                        // Changing the book reloads this form, so save any unsaved edits first.
+                                        if (isDirty) handleSave();
+                                        setStatus(id, status);
+                                    }} />
+                                </div>
+                                {inLibrary.status === 'read' && <div>
                                     <label htmlFor="readDate" className="block text-sm font-medium text-gray-700">Read Date</label>
                                     <input
                                         type="date"
@@ -217,17 +237,14 @@ const BookDetails = () => {
                                         onChange={(e) => { setReadDate(e.target.value); setIsDirty(true); }}
                                         className="mt-1 block rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
                                     />
-                                </div>
+                                </div>}
                             </div>
                         )}
 
                         {!inLibrary && (
                             <div className="mt-8 flex items-center space-x-4">
                                 <button
-                                    onClick={() => {
-                                        addToLibrary({ ...book, readDate: new Date().toISOString().split('T')[0] });
-                                        if (inWishlist) removeFromWishlist(id);
-                                    }}
+                                    onClick={() => setIsAdding(true)}
                                     className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                                 >
                                     <BookOpen className="h-5 w-5 mr-2" />

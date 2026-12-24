@@ -1,11 +1,28 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Library, Search, BookOpen, BookHeart, Settings, Users } from 'lucide-react';
+import { Camera, Library, Search, BookOpen, BookHeart, Settings, Users } from 'lucide-react';
+import useBookStore from '../store/useBookStore';
+import { setSaveProblemHandler } from '../services/serverStorage';
+import { useNotification } from '../context/NotificationContext';
 
 const Layout = () => {
+    const { showNotification } = useNotification();
+
+    useEffect(() => {
+        setSaveProblemHandler((problem) => {
+            if (problem === 'conflict') {
+                useBookStore.persist.rehydrate();
+                showNotification('Your books were changed on another device or tab. The latest version is loaded; please redo your last change.', 'error', 10000);
+            } else {
+                showNotification('Your last change could not be saved. Check that the server is running, then reload.', 'error', 10000);
+            }
+        });
+    }, [showNotification]);
+
     const navItems = [
         { to: '/', label: 'Home', icon: BookOpen },
         { to: '/find', label: 'Find Books', icon: Search },
+        { to: '/scan', label: 'Scan', icon: Camera },
         { to: '/library', label: 'Library', icon: Library },
         { to: '/wishlist', label: 'Wishlist', icon: BookHeart },
         { to: '/following', label: 'Following', icon: Users },
@@ -46,7 +63,20 @@ const Layout = () => {
                                 ))}
                             </div>
                         </div>
-                        {/* Mobile menu button could go here */}
+                    </div>
+                    <div className="sm:hidden -mx-4 px-2 pb-2 flex overflow-x-auto">
+                        {navItems.map((item) => (
+                            <NavLink
+                                key={item.to}
+                                to={item.to}
+                                className={({ isActive }) =>
+                                    `flex-shrink-0 inline-flex items-center px-3 py-2 rounded-md text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-gray-600'}`
+                                }
+                            >
+                                <item.icon className="w-4 h-4 mr-1.5" />
+                                {item.label}
+                            </NavLink>
+                        ))}
                     </div>
                 </div>
             </nav>

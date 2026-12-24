@@ -23,7 +23,7 @@ const Home = () => {
                             <h2 className="text-lg font-bold text-gray-900 mb-4">This Year's Reads</h2>
                             <div className="flex flex-wrap gap-4">
                                 {library.filter(book => {
-                                    if (!book.readDate) return false;
+                                    if (book.status !== 'read' || !book.readDate) return false;
                                     const readDate = new Date(book.readDate);
                                     const oneYearAgo = new Date();
                                     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
@@ -49,7 +49,7 @@ const Home = () => {
                                             )}
                                         </div>
                                     ))}
-                                {library.filter(b => b.readDate).length === 0 && (
+                                {library.filter(b => b.status === 'read' && b.readDate).length === 0 && (
                                     <p className="text-sm text-gray-400 italic">No books read this year yet.</p>
                                 )}
                             </div>
